@@ -30,11 +30,15 @@ coverage/
 test-results/
 playwright-report/
 
-# Misc
+# Misc & local AI tooling
 .opencode/
-
-test-results/
-playwright-report/
+.agents/
+.kiro/
+.openclaude/
+.claude/
+.gitnexus/
+AGENTS.md
+CLAUDE.md
 
 # PWA dev
 dev-dist/

@@ -161,6 +161,20 @@ pokok_prorata = round_money(pokok_prorata_raw)
 - 5 bulan: `32.000 × (0,083333333×5) + 3.000 = 13.333,33 + 3.000 = 16.333,33 → round_money = 16.400` ✓
 - 3 bulan: `32.000 × (0,083333333×3) + 3.000 = 8.000 + 3.000 = 11.000` ✓ (sudah bulat, tidak perlu dibulatkan lagi)
 
+### 5.5 Kombinasi Denda Berjalan dan Pokok Prorata — khusus Balik Nama Pemilik & Mutasi Masuk
+
+Denda Berjalan tidak boleh berada di triwulan yang lebih maju daripada Pokok Prorata. Jika `bulan_prorata` tepat 3, 6, atau 9 bulan, triwulan denda dikunci ke triwulan prorata:
+
+```
+jika bulan_prorata ∈ {3, 6, 9}:
+    denda_prorata = min(tarif_pokok × konstanta_denda_triwulan × (bulan_prorata / 3), tarif_denda_maksimal)
+    denda_berjalan = min(denda_berjalan, denda_prorata)
+```
+
+- Selain 3/6/9, Denda Berjalan memakai hasil biasa (5.3); 12 bulan sudah di Q4 sehingga aman, dan 0 bulan tetap Q1 (C1: 8.000).
+- Denda Tunggakan 1–4 tidak terdampak.
+- Contoh C1 (tarif_pokok 32.000): due 13 Sep 2026, hari ini 19 Des 2026 (97 hari) → denda biasa Q2 16.000, tetapi `bulan_prorata = 3` → denda 8.000. Total 35.000 + 8.000 + 11.000 = **54.000**.
+
 ---
 
 ## 6. Perhitungan Periode (current_year, Tunggakan, Jatuh Tempo Selanjutnya)
@@ -274,11 +288,11 @@ Field output standar (sesuai jenis pendaftaran, field yang tidak relevan diisi 0
 
 **Contoh terverifikasi — Case A** (golongan C1, due_date_original=26 Mei 2024, today=27 Agustus 2026):
 `tunggakan_count=2, bulan_denda=4 (93 hari) → dengan grace 0-15/>15: full_months=3, remaining_days=1 (≤15) → bulan_prorata=3`
-- Pokok Berjalan: 32.000, Denda Berjalan: 16.000
-- Pokok Tunggakan 1: 32.000 / Denda Tunggakan 1: 32.000
-- Pokok Tunggakan 2: 32.000 / Denda Tunggakan 2: 32.000
-- Pokok Prorata (3 bulan): `32.000×(0,083333333×3)+3.000 = 11.000`
-- Total Premi: 32.000+16.000+32.000+32.000+32.000+32.000+11.000+3.000(kartu dana) = **190.000**
+- Pokok Berjalan: 35.000 (32.000 + kartu dana 3.000), Denda Berjalan: 8.000 (Q1; `bulan_prorata=3` mengunci triwulan prorata, lihat 5.5)
+- Pokok Tunggakan 1: 35.000 / Denda Tunggakan 1: 32.000
+- Pokok Tunggakan 2: 35.000 / Denda Tunggakan 2: 32.000
+- Pokok Prorata (3 bulan): `32.000×(0,083333333×3)+3.000 = 11.000` (sudah termasuk kartu dana)
+- Total Premi: 35.000+8.000+35.000+32.000+35.000+32.000+11.000 = **188.000**
 - Jatuh Tempo Selanjutnya: 27 Agustus 2027 (today + 1 tahun)
 
 > ⚠️ **PERLU VALIDASI DENGAN CONTOH ANGKA** — Case B (tidak ada tunggakan, STNK masih berlaku) belum ada contoh numerik dari Hero untuk diverifikasi silang, berbeda dengan Case A yang sudah saya cocokkan persis dengan rumus. Definisi `anniversary_terakhir_yang_lewat` pada spec ini saya asumsikan = `due_date_original - 1 tahun` (titik mulai periode yang sedang berjalan saat ini). Mohon dicek dengan 1 contoh angka konkret sebelum diimplementasikan, karena berbeda logika referensi titik-awal dari Case A (yang pakai `anchor_date`, bukan `due_date_original - 1 tahun`).
