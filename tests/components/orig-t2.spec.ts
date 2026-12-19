@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import HomeView from '../../src/views/HomeView.vue'
@@ -30,7 +30,11 @@ const card3 = (w: ReturnType<typeof mount>) => w.find('[data-testid="card-hasil"
 const CHECK = process.env.VAR_HOLD || ''
 
 describe('t2', () => {
-  beforeEach(() => setActivePinia(createPinia()))
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 7, 27) })
+    setActivePinia(createPinia())
+  })
+  afterEach(() => vi.useRealTimers())
   it('x', async () => {
     const wrapper = await mountHome()
     await card1(wrapper).findComponent(AppSelect).vm.$emit('update:modelValue', 'PERPANJANGAN')

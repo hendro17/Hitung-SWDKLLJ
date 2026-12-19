@@ -32,9 +32,11 @@ playwright-report/
 
 # Misc
 .opencode/
-
-test-results/
-playwright-report/
+.agents/
+.kiro/
+.openclaude/
+.claude/skills/gitnexus-*/
+.gitnexus/
 
 # PWA dev
 dev-dist/

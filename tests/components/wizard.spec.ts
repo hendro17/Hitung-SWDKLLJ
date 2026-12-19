@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import HomeView from '../../src/views/HomeView.vue'
@@ -62,8 +62,10 @@ async function isiCard2(w: ReturnType<typeof mount>, golongan: string, iso: stri
 
 describe('Wizard progressive disclosure (T041 — FR-003, quickstart skenario 2 & 4)', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 7, 27) })
     setActivePinia(createPinia())
   })
+  afterEach(() => vi.useRealTimers())
 
   it('awal hanya Card 1 terlihat; Card 2/3 hidden', async () => {
     const wrapper = await mountHome()

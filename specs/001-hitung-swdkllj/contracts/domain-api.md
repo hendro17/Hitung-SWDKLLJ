@@ -131,7 +131,8 @@ Aturan umum:
 ### 6.2 BALIK_NAMA & MUTASI_MASUK — business-logic.md §9.2, §9.4 (identik 100%)
 
 - Tidak ada block §6.1. Tambahan komponen **Pokok Prorata** (§5.4).
-- **Case A** (`gapDays ≤ 30`, ada tunggakan berjalan): komponen seperti Perpanjangan + prorata → JTS = **hariIni + 1 tahun**. Contoh verifikasi total **190.000**, JTS 27 Agustus 2027.
+- **Case A** (`gapDays ≤ 30`, ada tunggakan berjalan): komponen seperti Perpanjangan + prorata → JTS = **hariIni + 1 tahun**. Contoh verifikasi total **188.000**, JTS 27 Agustus 2027.
+- **Kombinasi denda & prorata (business-logic.md §5.5)**: bila `bulanProrata ∈ {3, 6, 9}`, `dendaBerjalan = min(dendaBerjalan, min(tarifPokok × konstantaDendaTriwulan × (bulanProrata / 3), tarifDendaMaksimal))`. Denda tunggakan tidak berubah. Contoh C1: due 13 Sep 2026, hari ini 19 Des 2026 → prorata 3 bulan 11.000 + denda 8.000 + pokok 35.000 = **54.000**.
 - **Case B** (`dueDateOriginal > hariIni`, tunggakanCount 0):
   - `dueDateOriginal > hariIni + 1 tahun` → `status: 'lunas'`, total 0.
   - Selain itu → prorata dihitung dari `anniversary_terakhir_yang_lewat` sampai `hariIni`.
@@ -146,7 +147,7 @@ Aturan umum:
 
 ## 7. Wajib Uji (Constitution III — test-first)
 
-1. Ketiga contoh terverifikasi di atas lolos eksak: 179.000 / 190.000 / 131.000 (termasuk JTS-nya).
+1. Ketiga contoh terverifikasi di atas lolos eksak: 185.000 / 188.000 / 134.000 (termasuk JTS-nya).
 2. Boundary wajib: `gapDays` 30 vs 31 (perubahan `berjalanYear`); lewat 1 hari → triwulan 1 (tanpa grace); rollover 365/366 hari; tanggal melintasi 29 Februari (kabisat); batas cap 4 tunggakan (kasus 4 tahun dan 4 tahun + 1 hari; kasus >4 tahun tetap 4 slot).
 3. Golongan A → total selalu 3.000 pada semua transaksi dan kondisi keterlambatan.
 4. Block `belum-jatuh-tempo` hanya terjadi untuk PERPANJANGAN — Balik Nama / Mutasi Masuk / Mutasi Keluar tidak pernah menghasilkan status block.
@@ -159,6 +160,7 @@ Aturan umum:
 
 ## 8. Changelog Kontrak
 
+- **2026-12-19**: BALIK_NAMA & MUTASI_MASUK — denda berjalan dikunci ke triwulan prorata saat `bulanProrata` 3/6/9 (§5.5); contoh Case A menjadi total 188.000.
 - **2026-08-28 (sesi 2)**: model input CC direvisi — dropdown jenis = kolom `deskripsi` CSV; radio CC konfirmasi opsional (tidak memblokir Hitung) dengan adjustment golongan (`konfirmasiGolongan`, menggantikan `pilihGolongan` CC angka); `default_cc` = pilihan default radio; `InputHitung.cc` dihapus; §13.3 ditutup (9 baris deskripsi) & I1 EU ditutup (EU via dropdown, radio opsional).
 - **2026-08-28**: REWRITE total — formula business-logic.md (triwulan, prorata, DataPeriode, empat modul transaksi) menggantikan rumus lama PMK 16/2017.
 - 2026-08-23: versi awal (superseded).

@@ -52,11 +52,12 @@ describe('hitungPerhitungan — contoh terverifikasi EKSAK (domain-api §6)', ()
     expect(r.jatuhTempoSelanjutnya).toEqual(new Date(2027, 4, 26))
   })
 
-  it('BALIK_NAMA Case A → total 196.000 & JTS 27 Agu 2027 (hariIni+1 tahun)', () => {
+  it('BALIK_NAMA Case A → total 188.000 & JTS 27 Agu 2027 (hariIni+1 tahun)', () => {
     const r = hitung('BALIK_NAMA', 'C1')
     expect(r.status).toBe('rincian')
+    expect(r.dendaBerjalan).toBe(8000)
     expect(r.pokokProrata).toBe(11000)
-    expect(r.totalPremi).toBe(196000)
+    expect(r.totalPremi).toBe(188000)
     expect(r.jatuhTempoSelanjutnya).toEqual(new Date(2027, 7, 27))
   })
 
@@ -74,9 +75,10 @@ describe('hitungPerhitungan — contoh terverifikasi EKSAK (domain-api §6)', ()
     expect(r.jatuhTempoSelanjutnya).toEqual(new Date(2026, 4, 26))
   })
 
-  it('MUTASI_MASUK identik BALIK_NAMA → total 196.000', () => {
+  it('MUTASI_MASUK identik BALIK_NAMA → total 188.000', () => {
     const r = hitung('MUTASI_MASUK', 'C1')
-    expect(r.totalPremi).toBe(196000)
+    expect(r.totalPremi).toBe(188000)
+    expect(r.dendaBerjalan).toBe(8000)
     expect(r.pokokProrata).toBe(11000)
   })
 })
@@ -168,10 +170,12 @@ describe('hitungPerhitungan — aturan umum', () => {
       const perpanjangan = hitung('PERPANJANGAN', g)
       expect(perpanjangan.pokokBerjalan).toBe(bundled)
       expect(perpanjangan.dendaTunggakan1).toBe(t.tarifDendaMaksimal)
-      // total konsisten: perpanjangan + prorata = balik_nama
+      // total konsisten: perpanjangan + prorata = balik_nama (denda berjalan BN/MM bisa turun ikut triwulan prorata)
       const balik = hitung('BALIK_NAMA', g)
       expect(balik.pokokTunggakan1).toBe(perpanjangan.pokokTunggakan1)
-      expect(balik.totalPremi).toBe(perpanjangan.totalPremi + balik.pokokProrata)
+      expect(balik.totalPremi).toBe(
+        perpanjangan.totalPremi - perpanjangan.dendaBerjalan + balik.dendaBerjalan + balik.pokokProrata
+      )
       expect(balik.pokokProrata).toBeGreaterThan(0)
       const keluar = hitung('MUTASI_KELUAR', g)
       expect(keluar.pokokBerjalan).toBe(0)
@@ -325,5 +329,65 @@ describe('§13.2 TERVALIDASI — MUTASI_KELUAR ambang 365 hari', () => {
     expect(r.totalPremi).toBe(67000)
     expect(r.keterlambatan).toBe('1 tahun, 8 bulan, 8 hari')
     expect(r.jatuhTempoSelanjutnya).toEqual(new Date(2026, 0, 10))
+  })
+})
+
+// BALIK_NAMA/MUTASI_MASUK: saat bulan prorata tepat 3/6/9, denda mengikuti triwulan prorata (tidak mendahului).
+describe('BALIK_NAMA / MUTASI_MASUK — denda ikut triwulan prorata (3/6/9 bulan)', () => {
+  const HARI = new Date(2026, 11, 19) // 19 Desember 2026
+  const kasus = [
+    { due: new Date(2026, 8, 13), label: '3 bulan (97 hari)', prorata: 11000, denda: 8000, total: 54000 },
+    { due: new Date(2026, 5, 13), label: '6 bulan', prorata: 19000, denda: 16000, total: 70000 },
+    { due: new Date(2026, 2, 13), label: '9 bulan', prorata: 27000, denda: 24000, total: 86000 }
+  ] as const
+
+  for (const t of ['BALIK_NAMA', 'MUTASI_MASUK'] as const) {
+    for (const k of kasus) {
+      it(`${t} ${k.label} → denda prorata-1-kuartal ${k.denda}, total ${k.total}`, () => {
+        const r = hitung(t, 'C1', k.due, HARI)
+        expect(r.pokokBerjalan).toBe(35000)
+        expect(r.pokokProrata).toBe(k.prorata)
+        expect(r.dendaBerjalan).toBe(k.denda)
+        expect(r.totalPremi).toBe(k.total)
+      })
+    }
+  }
+
+  it('12 bulan aman tetap Q4; 4 bulan non-boundary tidak berubah; prorata 0 bulan tetap Q1', () => {
+    const r12 = hitung('BALIK_NAMA', 'C1', new Date(2026, 0, 1), HARI)
+    expect(r12.bulanProrata).toBe(12)
+    expect(r12.pokokProrata).toBe(35000)
+    expect(r12.dendaBerjalan).toBe(32000)
+    expect(r12.totalPremi).toBe(102000)
+
+    const r4 = hitung('BALIK_NAMA', 'C1', new Date(2026, 7, 13), HARI)
+    expect(r4.bulanProrata).toBe(4)
+    expect(r4.pokokProrata).toBe(13700)
+    expect(r4.dendaBerjalan).toBe(16000)
+    expect(r4.totalPremi).toBe(64700)
+
+    const r0 = hitung('BALIK_NAMA', 'C1', new Date(2026, 11, 13), HARI)
+    expect(r0.bulanProrata).toBe(0)
+    expect(r0.pokokProrata).toBe(0)
+    expect(r0.dendaBerjalan).toBe(8000)
+    expect(r0.totalPremi).toBe(43000)
+  })
+
+  it('golongan berplafon Rp 100.000 (DP/F): 6 bulan turun ke Q2, 9 bulan tetap ter-cap tarifDendaMaksimal', () => {
+    const dp6 = hitung('BALIK_NAMA', 'DP', new Date(2026, 5, 13), HARI)
+    expect(dp6.bulanProrata).toBe(6)
+    expect(dp6.dendaBerjalan).toBe(70000)
+
+    const f9 = hitung('MUTASI_MASUK', 'F', new Date(2026, 2, 13), HARI)
+    expect(f9.bulanProrata).toBe(9)
+    expect(f9.dendaBerjalan).toBe(100000)
+  })
+
+  it('BALIK_NAMA gap (0,30] jalur geser (prorata [anchor,JTS] >= 12 bln) mempertahankan slot tunggakan penuh', () => {
+    const geser = hitung('BALIK_NAMA', 'C1', new Date(2024, 11, 24), HARI)
+    expect(geser.pokokProrata).toBe(0)
+    expect(geser.bulanProrata).toBe(0)
+    expect(geser.pokokTunggakan1).toBe(35000)
+    expect(geser.pokokTunggakan2).toBe(35000)
   })
 })

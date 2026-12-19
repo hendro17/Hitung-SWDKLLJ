@@ -157,6 +157,34 @@ function hitungPokokYad(
   return layak ? pokokBundled : 0
 }
 
+const BULAN_PRORATA_KUNCI_DENDA = new Set([3, 6, 9])
+
+function isBalikAtauMutasiMasuk(transaksi: InputHitung['transaksi']): boolean {
+  return transaksi === 'BALIK_NAMA' || transaksi === 'MUTASI_MASUK'
+}
+
+// BALIK_NAMA/MUTASI_MASUK gap (0,30] non-geser: periode terakhir jadi Berjalan → slot tunggakan = count-1.
+// Geser (prorata [anchor,JTS] >=12): slot tetap count.
+function hitungTunggakanEfektif(p: DataPeriode, input: InputHitung, hariIni: Date): number {
+  if (!isBalikAtauMutasiMasuk(input.transaksi)) return p.tunggakanCount
+  if (input.dueDateOriginal > hariIni) return p.tunggakanCount
+  if (p.gapDays <= 0 || p.gapDays > 30) return p.tunggakanCount
+  const jts = tambahTahun(hariIni, 1)
+  const { fullMonths, remainingDays } = bulanPenuhDanSisa(p.anchorDate, jts)
+  const bln = fullMonths + (remainingDays > 15 ? 1 : 0)
+  return bln < 12 ? Math.max(p.tunggakanCount - 1, 0) : p.tunggakanCount
+}
+
+/** BALIK_NAMA/MUTASI_MASUK: saat bulan prorata tepat 3/6/9, denda mengikuti triwulan prorata (tidak mendahului). */
+function dendaIkutTriwulanProrata(denda: number, bulanProrata: number, tarif: TarifGolongan): number {
+  if (!BULAN_PRORATA_KUNCI_DENDA.has(bulanProrata)) return denda
+  const dendaProrata = Math.min(
+    Math.round(tarif.tarifPokok * tarif.konstantaDendaTriwulan * (bulanProrata / 3)),
+    tarif.tarifDendaMaksimal
+  )
+  return Math.min(denda, dendaProrata)
+}
+
 /** Opsi modifier perhitungan (default: tanpa keringanan, jendela 30 hari). */
 export interface OpsiHitung {
   keringananAktif?: boolean
@@ -178,19 +206,7 @@ export function hitungPerhitungan(
   }
 
   const pokokBundled = tarif.tarifPokok + tarif.kartuDana
-  // BALIK_NAMA/MUTASI_MASUK gap (0,30] non-geser: periode terakhir jadi Berjalan → slot tunggakan = count-1.
-  // Geser (prorata [anchor,JTS] >=12): slot tetap count.
-  let tunggakanEff = p.tunggakanCount
-  if (
-    (input.transaksi === 'BALIK_NAMA' || input.transaksi === 'MUTASI_MASUK') &&
-    input.dueDateOriginal <= hariIni && p.gapDays > 0 && p.gapDays <= 30
-  ) {
-    const jts = tambahTahun(hariIni, 1)
-    const { fullMonths, remainingDays } = bulanPenuhDanSisa(p.anchorDate, jts)
-    if (fullMonths + (remainingDays > 15 ? 1 : 0) < 12) {
-      tunggakanEff = Math.max(p.tunggakanCount - 1, 0)
-    }
-  }
+  const tunggakanEff = hitungTunggakanEfektif(p, input, hariIni)
   const { t1, t2, t3, t4 } = buildTunggakanSlots(tunggakanEff, pokokBundled, tarif.tarifDendaMaksimal)
   const berjalan = resolveBerjalanDanProrata(p, input.transaksi, hariIni, tarif, windowDays)
 
@@ -198,7 +214,7 @@ export function hitungPerhitungan(
   let d2 = t2.denda
   let d3 = t3.denda
   let d4 = t4.denda
-  let dB = berjalan.dendaBerjalan
+  let dB = dendaIkutTriwulanProrata(berjalan.dendaBerjalan, berjalan.bulanProrata, tarif)
   if (keringananAktif) d1 = d2 = d3 = d4 = dB = 0
 
   const r = buildHasilKosong(p, status, hariIni, input.transaksi, input.dueDateOriginal, keringananAktif, windowDays)
